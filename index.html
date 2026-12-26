@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Хватит ли товара до поставки? · Drandidis-AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fa;color:#132941;font:17px/1.5 "Segoe UI",Arial,sans-serif}
+main{max-width:970px;padding:30px 23px;margin:auto}
+header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:#195a9d;text-underline-offset:4px}
+header{font-weight:700}header span:first-letter{color:#ff744d}
+small,.meta,footer{font-size:14px;color:#47617d}
+h1{font-size:clamp(32px,5vw,51px);line-height:1.14;letter-spacing:-.04em;margin:23px 0 11px}
+p{margin:7px 0 13px}.panel{background:white;border:1px solid #dbe4ef;border-radius:20px;padding:23px;margin-top:19px}
+fieldset{border:none;margin:0;padding:0;display:flex;gap:16px;flex-wrap:wrap}legend{font-weight:650;margin-bottom:8px}
+label,button,input{cursor:pointer}input{accent-color:#1b619e}input[type=range]{display:block;margin:13px 0 0;width:100%}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #f17d49;outline-offset:4px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 4px}
+.week span{display:grid;text-align:center;background:#eaf2fc;padding:8px 2px;border-radius:9px;font-size:14px}
+.week b{font-size:23px}.week span.off{background:repeating-linear-gradient(-45deg,#f6f8fa 0 4px,#e9edf4 4px 7px)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 13px}
+.control:nth-child(1){margin-right:14px}output{font-weight:700;font-variant-numeric:tabular-nums}
+.card{padding:20px 22px 23px;border-radius:17px;background:#e1ecfa}.card.last{background:#112940;color:white}
+.card h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin:0}
+.card strong{display:block;font-size:clamp(24px,3.3vw,33px);letter-spacing:-.03em;margin:8px 0}
+.last strong{color:#ffae8f}.bar{width:100%;height:9px;background:#cbdbef;margin:19px 0 12px;position:relative;border-radius:6px}
+.bar i{display:block;height:100%;background:#246bb3;border-radius:6px}
+.last .bar{background:#405a72}.last .bar i{background:#ff956d}.bar em{display:block;position:absolute;top:-5px;width:2px;height:19px;background:currentColor}
+button{font:inherit;color:#0b5799;border:none;border-bottom:1px dotted currentColor;background:transparent;padding:0}
+details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{margin-top:19px}nav{justify-content:flex-start}
+@media(max-width:650px){main{padding:19px 13px}.panel{padding:14px}.pair{grid-template-columns:1fr}.control:nth-child(1){margin-right:0}fieldset{gap:5px}.week{gap:4px}.card{padding:15px}}
+</style>
+<main>
+<header><span>Drandidis-AI</span><small>УЧЕБНЫЙ РАСЧЁТ　 /　 СКЛАД</small></header>
+<h1>Хватит ли товара до поставки?</h1>
+<p>Магазин продал 48 комплектов крепежа за четыре дня. Следующие три дня продаж не было. На складе осталось 60 комплектов, шесть уже забронировали. Машина придёт через шесть полных дней.</p>
+<section class="panel">
+<fieldset><legend>Почему не было продаж с пятницы по воскресенье?</legend>
+<label><input type="radio" name="reason" checked id="empty"> Товар закончился</label>
+<label><input type="radio" name="reason"> Товар был, спроса не было</label></fieldset>
+<div class="week" id="week"></div>
+<div class="meta">Продажи по дням, шт. Прочерк означает, что в этот день купить товар было нельзя.</div>
+<div class="pair">
+<div class="control"><label for="stock" class="row">Свободный остаток <output for="stock" id="stockv"></output></label><input type="range" id="stock" min="0" max="150" value="54"></div>
+<div class="control"><label for="delay" class="row">Опоздание машины <output for="delay" id="delayv"></output></label><input type="range" id="delay" min="0" max="5" value="0"></div>
+</div>
+<div class="row"><b id="horizon"></b><button type="button" id="reset">Вернуть пример</button></div>
+<div class="pair" id="compare"></div>
+<div class="meta">Полоса показывает потребность. Вертикальная черта отмечает свободный остаток.</div>
+<p id="advice" aria-live="polite"></p>
+<details><summary>Как посчитано</summary>
+<p id="calc"></p>
+<p>Округляем вверх только итоговую потребность. Расход считаем равномерным. До начала приёмки нет промежуточных поступлений. Это сценарий, по нему нельзя установить фактический потерянный спрос или размер следующего заказа.</p></details>
+</section>
+<footer><nav><a href="https://drandidis-ai.ru/solution-stock.html">Разбор остатков в 1С</a><a href="https://github.com/k2-predel/one-c-stockout-demo">Код и тесты на GitHub</a></nav>Данные вымышлены. Расчёт работает без интернета.</footer>
+</main>
+<script>
+const get=id=>document.getElementById(id)
+function plan(stock,lag,missing){
+ const days=6+lag
+ return [7,missing?4:7].map(n=>{
+ const need=Math.ceil(48*days/n)
+ return {n,days,need,balance:stock-need,first:need>stock?Math.floor(stock*n/48)+1:null}
+ })
+}
+function update(){
+ const s=+get('stock').value,l=+get('delay').value,e=get('empty').checked,[a,b]=plan(s,l,e)
+ const cap=Math.max(s,a.need,b.need)
+ get('stockv').textContent=s+' шт.'
+ get('delayv').textContent=l+' дн.'
+ get('week').innerHTML=['ПН','ВТ','СР','ЧТ','ПТ','СБ','ВС'].map((day,i)=>'<span class="'+(e&&i>3?'off':'')+'">'+day+'<b>'+([11,13,10,14][i]??(e?'—':0))+'</b></span>').join('')
+ get('horizon').textContent='До приёмки — '+b.days+' дн.'
+ get('compare').innerHTML=[a,b].map((v,i)=>'<section class="card '+(i?'last':'')+'"><h2>'+(i?'Дни с товаром':'Все семь дней')+'</h2><strong>'+(v.balance?(v.balance<0?'Не хватит ':'Останется ')+Math.abs(v.balance)+' шт.':'Хватит впритык')+'</strong>'+(48/v.n).toLocaleString('ru-RU',{maximumFractionDigits:2})+' шт. в день · нужно '+v.need+' шт.<div class="bar"><i style="width:'+v.need/cap*100+'%"></i><em style="left:'+s/cap*100+'%"></em></div></section>').join('')
+ get('advice').textContent=(b.first?'При темпе продаж в дни с товаром запас закончится до конца '+b.first+'-го дня. Проверьте, можно ли привезти '+(-b.balance)+' шт. раньше.':'При обоих сценариях запаса хватит до поставки.')+' '+(e?'Сверьте расчёт с неделей, когда полка не пустовала. В выходные спрос мог быть другим.':'Оценки совпали. Если товар был доступен, нулевые продажи учитывать нужно.')
+ get('calc').textContent='За '+b.days+' дн. по календарю потребуется 48 ÷ 7 × '+b.days+' ≈ '+a.need+' шт. Для дней с товаром получаем 48 ÷ '+b.n+' × '+b.days+' ≈ '+b.need+' шт.'
+}
+document.addEventListener('input',update)
+get('reset').onclick=()=>{get('stock').value=54;get('delay').value=0;get('empty').checked=true;update()}
+update()
+</script></html>
